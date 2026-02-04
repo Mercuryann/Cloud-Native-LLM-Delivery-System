@@ -1,0 +1,63 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: llm-ns
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: weights-b
+  namespace: llm-ns
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: "weights"
+  resources:
+    requests:
+      storage: 100Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: onceupon-b
+  namespace: llm-ns
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: onceupon-b
+  template:
+    metadata:
+      labels:
+        app: onceupon-b
+    spec:
+      containers:
+      - name: llama2
+        image: ik2227/llama2
+        ports:
+        - containerPort: 8080
+        env:
+        - name: LLAMA_SYS_PROMPT
+          value: "In a galaxy far, far away," # 区分两个集群的返回内容
+        volumeMounts:
+        - name: model-weights
+          mountPath: /data
+      volumes:
+      - name: model-weights
+        persistentVolumeClaim:
+          claimName: weights-b
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: onceupon-b-svc
+  namespace: llm-ns
+spec:
+  type: LoadBalancer        # 激活 MetalLB
+  loadBalancerIP: 10.0.100.21 # 为集群 B 分配不同的 IP
+  selector:
+    app: onceupon-b
+  ports:
+  - protocol: TCP
+    port: 8000
+    targetPort: 8080

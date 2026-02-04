@@ -1,0 +1,63 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: llm-ns
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: weights
+  namespace: llm-ns
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: "weights"
+  resources:
+    requests:
+      storage: 100Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: onceupon-a
+  namespace: llm-ns
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: onceupon-a
+  template:
+    metadata:
+      labels:
+        app: onceupon-a
+    spec:
+      containers:
+      - name: llama2
+        image: ik2227/llama2
+        ports:
+        - containerPort: 8080
+        env:
+        - name: LLAMA_SYS_PROMPT
+          value: "Once upon a time,"
+        volumeMounts:
+        - name: model-weights
+          mountPath: /data
+      volumes:
+      - name: model-weights
+        persistentVolumeClaim:
+          claimName: weights
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: onceupon-a-svc
+  namespace: llm-ns
+spec:
+  type: LoadBalancer        # 激活 MetalLB
+  loadBalancerIP: 10.0.200.11 # 指定 MetalLB 分配的外部 IP
+  selector:
+    app: onceupon-a
+  ports:
+  - protocol: TCP
+    port: 8000
+    targetPort: 8080

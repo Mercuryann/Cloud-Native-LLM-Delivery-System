@@ -1,0 +1,2 @@
+# Start FRR
+/etc/init.d/frr start

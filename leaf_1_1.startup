@@ -1,0 +1,37 @@
+# 1. 配置 Loopback IP (VTEP 源地址)
+ip address add 192.168.0.1/32 dev lo
+ip link set lo up
+
+# 2. 创建 VXLAN 接口 (VNI 8000 & 9000)
+ip link add vtep8000 type vxlan id 8000 dstport 4789 local 192.168.0.1 nolearning
+ip link add vtep9000 type vxlan id 9000 dstport 4789 local 192.168.0.1 nolearning
+
+# 3. 创建网桥并开启 VLAN 过滤
+ip link add br0 type bridge
+ip link set dev br0 type bridge vlan_filtering 1
+ip link set dev br0 up
+
+# 4. 将接口接入网桥并拉起
+ip link set vtep8000 master br0
+ip link set vtep8000 type bridge_slave neigh_suppress on learning off
+ip link set up dev vtep8000
+
+ip link set vtep9000 master br0
+ip link set vtep9000 type bridge_slave neigh_suppress on learning off
+ip link set up dev vtep9000
+
+# eth2 连接 server_1_1 (冲突域 C)
+ip link set eth2 master br0
+ip link set up dev eth2
+
+# 5. 配置 VLAN 映射
+# 内部映射：VNI <-> VLAN
+bridge vlan add vid 800 dev vtep8000 pvid untagged
+bridge vlan add vid 900 dev vtep9000 pvid untagged
+
+# 物理口配置为 Trunk，允许 800 和 900 通过
+bridge vlan add vid 800 dev eth2
+bridge vlan add vid 900 dev eth2
+
+# 6. 启动路由协议
+/etc/init.d/frr start
