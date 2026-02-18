@@ -38,7 +38,7 @@ spec:
         - containerPort: 8080
         env:
         - name: LLAMA_SYS_PROMPT
-          value: "In a galaxy far, far away," # 区分两个集群的返回内容
+          value: "Long ago, in a faraway land,"
         volumeMounts:
         - name: model-weights
           mountPath: /data
@@ -61,3 +61,22 @@ spec:
   - protocol: TCP
     port: 8000
     targetPort: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: clusterb-ingress
+  namespace: llm-ns
+spec:
+  ingressClassName: nginx
+  rules:
+  - host: clusterb.com
+    http:
+      paths:
+      - path: /completion
+        pathType: Prefix
+        backend:
+          service:
+            name: onceupon-b-svc
+            port:
+              number: 8000

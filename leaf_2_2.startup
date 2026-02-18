@@ -13,8 +13,11 @@ ip link set dev br0 up
 
 # 4. 接入接口
 ip link set vtep8000 master br0
+ip link set vtep8000 type bridge_slave neigh_suppress on learning off
 ip link set up dev vtep8000
+
 ip link set vtep9000 master br0
+ip link set vtep9000 type bridge_slave neigh_suppress on learning off
 ip link set up dev vtep9000
 
 # eth2 连接 dc_exit (冲突域 P)
