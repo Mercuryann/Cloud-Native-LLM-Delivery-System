@@ -1,29 +1,10 @@
-
 # Interface to AS40
 ip address add 10.40.50.2/30 dev eth0
 ip link set up dev eth0
 
-# Interface to AS30
-ip address add 10.30.100.2/30 dev eth1
-ip link set up dev eth1
-
 # Interface to AS100
-ip address add 10.50.100.1/30 dev eth2
-ip link set up dev eth2
+ip address add 10.50.100.1/30 dev eth1
+ip link set up dev eth1
 
 /etc/init.d/frr start
 
-vtysh -c "conf t" \
--c "router bgp 50" \
--c "neighbor 10.40.50.1 remote-as 40" \
--c "neighbor 10.40.50.1 description AS40" \
--c "neighbor 10.30.100.1 remote-as 30" \
--c "neighbor 10.30.100.1 description AS30" \
--c "neighbor 10.50.100.2 remote-as 100" \
--c "neighbor 10.50.100.2 description AS100" \
--c "address-family ipv4 unicast" \
--c "neighbor 10.40.50.1 activate" \
--c "neighbor 10.30.100.1 activate" \
--c "neighbor 10.50.100.2 activate" \
--c "exit-address-family" \
--c "exit"

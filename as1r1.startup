@@ -15,16 +15,3 @@ ip link set up dev eth3
 
 /etc/init.d/frr start
 
-vtysh -c "conf t" \
--c "router bgp 1" \
--c "neighbor 10.1.30.2 remote-as 30" \
--c "neighbor 10.1.30.2 description AS30" \
--c "neighbor 10.1.40.2 remote-as 40" \
--c "neighbor 10.1.40.2 description AS40" \
--c "address-family ipv4 unicast" \
--c "network 10.0.1.0/30" \
--c "network 10.1.1.0/30" \
--c "neighbor 10.1.30.2 activate" \
--c "neighbor 10.1.40.2 activate" \
--c "exit-address-family" \
--c "exit"

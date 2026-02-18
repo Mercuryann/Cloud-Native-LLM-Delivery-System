@@ -57,17 +57,9 @@ EOF
 /etc/init.d/bind9 start
 /etc/init.d/frr start
 
-vtysh -c "conf t" \
--c "router bgp 40" \
--c "neighbor 10.40.0.1 remote-as 40" \
--c "neighbor 10.40.0.1 description Gateway" \
--c "address-family ipv4 unicast" \
--c "neighbor 10.40.0.1 activate" \
--c "exit-address-family" \
--c "exit"
-
 # Health Check Script
 cat > /usr/local/bin/healthcheck.sh <<EOF
+
 #!/bin/bash
 advertised=0
 while true; do
