@@ -54,7 +54,7 @@ metadata:
   namespace: llm-ns
 spec:
   type: LoadBalancer        # 激活 MetalLB
-  loadBalancerIP: 10.0.200.11 # 指定 MetalLB 分配的外部 IP
+  loadBalancerIP: 10.0.200.1 # 指定 MetalLB 分配的外部 IP
   selector:
     app: onceupon-a
   ports:

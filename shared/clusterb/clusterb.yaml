@@ -54,7 +54,7 @@ metadata:
   namespace: llm-ns
 spec:
   type: LoadBalancer        # 激活 MetalLB
-  loadBalancerIP: 10.0.100.21 # 为集群 B 分配不同的 IP
+  loadBalancerIP: 10.0.100.1 # 为集群 B 分配不同的 IP
   selector:
     app: onceupon-b
   ports:

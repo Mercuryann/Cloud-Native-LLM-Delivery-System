@@ -3,7 +3,7 @@ ip address add 10.30.0.2/30 dev eth0
 ip link set up dev eth0
 
 ip address add 10.30.40.2/24 dev lo
-
+ip route add default via 10.30.0.1
 # Bind9 Configuration
 mkdir -p /etc/bind
 
@@ -54,7 +54,7 @@ cat > /etc/bind/db.clusterb <<EOF
 ns  IN  A   10.30.40.2
 EOF
 
-/etc/init.d/bind9 start
+/etc/init.d/named start
 /etc/init.d/frr start
 
 # Health Check Script
@@ -63,7 +63,7 @@ cat > /usr/local/bin/healthcheck.sh <<EOF
 #!/bin/bash
 advertised=0
 while true; do
-    if /etc/init.d/bind9 status > /dev/null; then
+    if /etc/init.d/named status > /dev/null; then
         if [ \$advertised -eq 0 ]; then
             vtysh -c "conf t" -c "router bgp 30" -c "address-family ipv4" -c "network 10.30.40.0/24"
             advertised=1

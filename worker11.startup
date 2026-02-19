@@ -1,5 +1,4 @@
 # Configure IP address
-sleep 120
 ip address add 2.0.0.3/24 dev eth0
 # K8s will run in VXLAN, reduce the MTU of 50B
 ip link set dev eth0 mtu 1450
