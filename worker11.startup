@@ -9,3 +9,10 @@ ip route add default via 2.0.0.1 dev eth0
 # Install the RDMA package on the fly
 apk add --no-cache iproute2 iproute2-rdma
 while [[ $? != 0 ]]; do sleep 1; apk add --no-cache -U iproute2 iproute2-rdma; done
+
+# Configure eth1 IP address for RDMA network
+ip address add 3.0.0.11/24 dev eth1
+ip link set dev eth1 up
+
+# Create SoftRoCE interface
+rdma link add rxe1 type rxe netdev eth1

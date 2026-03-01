@@ -31,21 +31,34 @@ spec:
       labels:
         app: onceupon-a
     spec:
+      nodeSelector:
+        supports: rdma
       containers:
       - name: llama2
         image: ik2227/llama2
+        securityContext:
+          privileged: true
         ports:
         - containerPort: 8080
         env:
         - name: LLAMA_SYS_PROMPT
           value: "Once upon a time,"
+        - name: ENABLE_RDMA
+          value: "true"
+        - name: RXE_IFACE
+          value: "rxe1"
         volumeMounts:
-        - name: model-weights
-          mountPath: /data
+        - mountPath: /data/roce
+          name: roce-client
+        - mountPath: /dev/infiniband
+          name: ib
       volumes:
-      - name: model-weights
-        persistentVolumeClaim:
-          claimName: weights
+      - name: roce-client
+        hostPath:
+          path: /shared/roce
+      - name: ib
+        hostPath:
+          path: /dev/infiniband
 ---
 apiVersion: v1
 kind: Service
@@ -53,8 +66,7 @@ metadata:
   name: onceupon-a-svc
   namespace: llm-ns
 spec:
-  type: LoadBalancer        # 激活 MetalLB
-  loadBalancerIP: 10.0.200.1 # 指定 MetalLB 分配的外部 IP
+  type: ClusterIP   
   selector:
     app: onceupon-a
   ports:
