@@ -1,21 +1,21 @@
-# 创建网桥
+# Create the bridge
 ip link add br100 type bridge
 ip link set br100 addrgenmode none
 
-# 将物理接口加入网桥
+# Attach physical interfaces to the bridge
 ip link set dev eth0 master br100 addrgenmode none
 ip link set dev eth1 master br100 addrgenmode none
 
-# 开启 VLAN 过滤
+# Enable VLAN filtering on the bridge
 ip link set dev br100 type bridge vlan_filtering 1
 
-# 配置 eth0 为 Trunk 端口，允许 VLAN 900 通过
+# Configure eth0 as a trunk port, allowing VLAN 900
 bridge vlan add vid 900 dev eth0
 
-# 配置 eth1 为租户 B 的 Access 端口
+# Configure eth1 as an access port for tenant B (VLAN 900)
 bridge vlan add vid 900 dev eth1 pvid untagged
 
-# 激活网桥和接口
+# Bring up the bridge and all interfaces
 ip link set up dev br100
 ip link set up dev eth0
 ip link set up dev eth1

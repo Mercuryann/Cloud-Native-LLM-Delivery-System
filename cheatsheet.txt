@@ -1,0 +1,328 @@
+================================================================================
+Part 1: Routing (BGP & ECMP in Fat-Tree)
+================================================================================
+
+### Modify configurations
+
+# Start or stop the Kathará lab environment
+sudo kathara lstart --privileged
+sudo kathara lclean 
+
+# Enter the FRRouting command-line interface (CLI) on a specific node
+vtysh
+
+# Administratively bring an interface down/up (to test ECMP failover)
+ip link set dev <interface_name> down
+ip link set dev <interface_name> up
+
+### Demonstrate feature
+
+# --- Run these inside the router's CLI (vtysh) ---
+
+# Check BGP neighbor status and connections (crucial for verifying peerings)
+show ip bgp summary
+
+# View the BGP routing table (check learned prefixes, AS paths, and next-hops)
+show ip bgp
+
+# View the actual IP routing table (FIB) to see installed routes and ECMP multipaths
+show ip route
+show ip route bgp
+
+# --- Run these in the standard node terminal ---
+
+# Capture and filter UDP traffic on a specific interface or all interfaces
+tcpdump -i any "udp and not port 4789"
+
+# Capture and filter ICMP if noise is too much
+tcpdump -i <interface_name> icmp
+tcpdump -i any icmp
+
+# Generate multiple UDP flows to test ECMP load-balancing 
+hping3 --udp 192.168.0.1 -a 192.168.0.4 -s 2000 -p ++1000 -c 100
+
+# Generate a single UDP flow 
+hping3 --udp <dst_ip> -s 2000 -k -p 1000
+
+
+### Troubleshooting
+
+# View IP addresses and verify IPv4/IPv6 link-local status on an interface 
+ip address show <interface_name>
+
+================================================================================
+Part 2: Virtualization (VXLAN, VLAN & EVPN-BGP)
+================================================================================
+
+### Modify configurations
+
+# --- Linux Network Configuration (Leaves & Servers) ---
+
+# Create a VXLAN interface (VTEP) bound to the loopback interface
+ip link add vtep<VNI> type vxlan id <VNI> dev lo dstport 4789 local <loopback_ip> nolearning
+
+# Create a companion bridge and disable IPv6 link-local address generation
+ip link add <bridge_name> type bridge
+ip link set <bridge_name> addrgenmode none
+
+# Attach a VTEP or standard interface to the bridge
+ip link set dev <interface_name> master <bridge_name>
+
+# Configure a VTEP as a bridge slave (suppress ARP/ND, disable MAC learning)
+ip link set <vtep_name> type bridge_slave neigh_suppress on learning off
+
+# Enable VLAN filtering on the bridge
+ip link set dev <bridge_name> type bridge vlan_filtering 1
+
+# Assign a VLAN ID to a bridge port (tagged traffic)
+bridge vlan add vid <VLAN_ID> dev <interface_name>
+
+# Assign a VLAN ID to a bridge port and untag it (for container-facing ports)
+bridge vlan add vid <VLAN_ID> dev <interface_name> pvid untagged
+
+# Adjust container MTU to account for the 50-byte VXLAN overhead
+ip link set dev eth0 mtu 1450
+
+# --- FRRouting EVPN-BGP Configuration (inside bgpd.conf or vtysh) ---
+
+# Enter the L2VPN EVPN address family
+address-family l2vpn evpn
+
+# Activate a peer/peer-group for EVPN
+neighbor <GROUP_NAME> activate
+
+# Automatically advertise local MAC addresses and VNIs to EVPN peers
+advertise-all-vni
+
+### Demonstrate feature
+
+# Test basic end-to-end connectivity between tenant containers
+ping <container_ip>
+
+# Capture traffic to a shared folder to analyze VXLAN/VLAN headers in Wireshark
+# leaf_1_1
+tcpdump -i eth0 -c 10 -w /shared/leaf_capture.pcap
+
+tcpdump -i eth0 -e -n vlan 800
+tcpdump -i eth1 -e -n
+tcpdump -i any -n -vv port 4789
+
+### Troubleshooting
+
+# --- Run these inside the router's CLI (vtysh) ---
+
+# Check the MAC-to-VTEP forwarding table (verify local/remote MAC learning)
+# Check EVPN-BGP control plane
+vtysh
+show evpn mac vni all
+
+# Check the active VNIs on the local VTEP
+show evpn vni
+
+# View the BGP EVPN routing table (check Type-2/Type-3 routes exchanged via BGP)
+show bgp l2vpn evpn
+
+# --- Run these in the standard node terminal ---
+
+# Verify which interfaces belong to which VLAN on the bridge
+bridge vlan show
+
+# Check the status of the bridge and its attached interfaces (slaves)
+ip link show master <bridge_name>
+
+# Verify if VXLAN interfaces are UP and configured correctly
+ip -d link show type vxlan
+
+================================================================================
+Part 3: Kubernetes (Cluster Management & Deployments)
+================================================================================
+
+### Modify configurations
+
+# Create or update resources (Pods, Deployments, Services, etc.) from a YAML file
+kubectl apply -f <filename.yaml>
+
+# Delete resources defined in a YAML file
+kubectl delete -f <filename.yaml>
+
+# Scale a deployment to a specific number of replicas
+kubectl scale deployment <deployment_name> --replicas=<number>
+
+# Add a label to a node (useful for node-affinity scheduling)
+kubectl label node <node_name> <key>=<value>
+
+### Demonstrate feature
+
+# List all nodes in the cluster with detailed info (IPs, OS, etc.)
+kubectl get nodes -o wide
+
+# List all pods in the current namespace, showing their IP addresses and assigned nodes
+kubectl get pods -o wide
+# List all pods
+kubectl get pods -A
+kubectl -n llm-ns get pods -o wide
+
+# List all services to see ClusterIPs, NodePorts, and LoadBalancer IPs
+kubectl get svc
+kubectl -n llm-ns describe svc onceupon-a-svc
+
+# List the state of Persistent Volumes (PVs) and Persistent Volume Claims (PVCs)
+kubectl -n llm-ns get pvc
+kubectl get pv
+
+# List all namespaces
+kubectl get ns
+
+#Check status of services
+kubectl -n llm-ns get svc -o wide
+
+# Get a summary of all deployments
+kubectl get deployments
+kubectl -n llm-ns get deploy -o wide
+kubectl -n llm-ns describe deploy onceupon-a
+
+# Execute a command inside a running pod (e.g., to get an interactive shell)
+kubectl exec -it <pod_name> -- /bin/sh
+# or for bash: kubectl exec -it <pod_name> -- /bin/bash
+
+# Port-forward a local port to a port on a pod (useful for quick local testing)
+kubectl port-forward pod/<pod_name> <local_port>:<pod_port>
+
+### Troubleshooting
+
+# Show detailed information about a specific pod (events, state, scheduling issues)
+kubectl describe pod <pod_name>
+
+# Show detailed information about a node (resource usage, conditions, capacity)
+kubectl describe node <node_name>
+
+# Print the logs for a specific pod (crucial for application-level debugging)
+kubectl logs <pod_name>
+
+# Print the logs for a specific container in a multi-container pod
+kubectl logs <pod_name> -c <container_name>
+
+# List all cluster events, sorted by creation time (good for finding recent errors)
+kubectl get events --sort-by='.metadata.creationTimestamp'
+
+# Get the status of all pods across all namespaces (useful to find stuck pods)
+kubectl get pods --all-namespaces
+
+# Check the logs of the kubelet service on a node (run this directly on the Linux node, not via kubectl)
+journalctl -u kubelet -e
+
+================================================================================
+Part 4: RDMA (RoCEv2 & Soft-RoCE)
+================================================================================
+
+### Modify configurations
+
+# Load the Soft-RoCE (RXE) kernel module (if not already loaded)
+modprobe rdma_rxe
+
+# Add a Soft-RoCE (RXE) virtual device on top of an existing Ethernet interface
+rdma link add rxe0 type rxe netdev <interface_name>
+
+# Delete an existing Soft-RoCE device
+rdma link delete rxe0
+
+# Adjust interface MTU to support larger RDMA payloads (RoCE often uses 4200 or 9000)
+ip link set dev <interface_name> mtu 4200
+
+### Demonstrate feature
+
+# --- RDMA Ping (Connectivity Test) ---
+
+# Start an RDMA ping server on a specific IP and port
+rping -s -v -a <local_ip> -p <port>
+
+# Connect to the RDMA ping server from a client
+rping -c -v -a <server_ip> -p <port>
+
+### Troubleshooting
+
+# Show the status of all RDMA links (verify if RXE device is mapped to the correct netdev)
+rdma link show
+
+# Show RDMA resource statistics (queue pairs, memory regions, etc.)
+rdma statistic show
+
+# Capture RoCEv2 traffic (RoCEv2 encapsulates RDMA over UDP using destination port 4791)
+tcpdump -i <interface_name> udp port 4791
+
+# Show connection status on lama_weights
+tail -f /var/log/server.log
+
+================================================================================
+Part 5: Project Evaluation (End-to-End Testing)
+================================================================================
+
+### Modify configurations
+
+# Administratively bring a link down to test BGP Convergence and ECMP failover
+kathara exec <machine_name> "ip link set dev <interface_name> down"
+
+# Administratively bring a link back up to test route recovery
+kathara exec <machine_name> "ip link set dev <interface_name> up"
+
+# Expose an NGINX pod as a NodePort service for end-to-end K8s testing
+kubectl expose pod <pod_name> --type=NodePort --port=80
+
+### Demonstrate feature
+
+# --- Overlay & Tenant Isolation Verification ---
+
+# Verify intra-tenant connectivity (should succeed)
+ping <container_ip_same_tenant>
+
+# Verify inter-tenant isolation (should fail/timeout)
+ping <container_ip_different_tenant>
+
+# --- BGP Convergence Test ---
+
+# Step 1: Start a continuous ping to measure downtime
+ping <destination_ip>
+
+# Step 2: In a separate terminal, simulate a link failure (bring interface down)
+kathara exec <machine_name> "ip link set dev <interface_name> down"
+
+# Step 3: Observe the ping interruption and recovery time
+
+# Step 4: Restore the link (bring interface up)
+kathara exec <machine_name> "ip link set dev <interface_name> up"
+
+# --- RDMA Performance Benchmark ---
+
+# Start the RDMA Send bandwidth server on the target container
+ib_send_bw -d rxe0
+
+# Run the RDMA Send bandwidth client from the source container to measure throughput
+ib_send_bw -d rxe0 <server_ip>
+
+# --- Kubernetes Service Verification ---
+
+# Access the exposed K8s service from an external machine to test external reachability
+curl http://<kubernetes_node_ip>:<node_port>
+
+### Troubleshooting
+
+# --- Routing & Overlay Inspection ---
+
+# Verify EVPN control plane MAC/VNI bindings
+kathara exec <leaf_name> vtysh -c "show evpn mac vni all"
+
+# Verify Linux bridge forwarding database (FDB) entries
+kathara exec <leaf_name> bridge fdb show
+
+# --- ECMP Load Balancing Inspection ---
+
+# Capture ICMP (or UDP) traffic on multiple parallel links to verify ECMP distribution
+tcpdump -i <interface_name> icmp
+
+# --- Kubernetes Status ---
+
+# Verify all K8s nodes are in 'Ready' state (checking if Flannel CNI is working)
+kubectl get nodes
+
+# Verify all system pods (including Flannel) and user pods are 'Running'
+kubectl get pods -A -o wide

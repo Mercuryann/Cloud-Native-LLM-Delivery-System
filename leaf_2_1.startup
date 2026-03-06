@@ -1,27 +1,27 @@
-# 1. 配置 Loopback IP 
+# 1. Configure the loopback IP (used as the VTEP source address)
 ip address add 192.168.0.3/32 dev lo
 ip link set lo up
 
-# 2. 创建 VNI 8000 的 VXLAN 接口
+# 2. Create a VXLAN interface for VNI 8000
 ip link add vtep8000 type vxlan id 8000 dstport 4789 local 192.168.0.3 nolearning
 
-# 3. 创建并配置网桥
+# 3. Create and configure the bridge
 ip link add br0 type bridge
 ip link set dev br0 type bridge vlan_filtering 1
 ip link set dev br0 up
 
-# 4. 将接口接入网桥
+# 4. Attach interfaces to the bridge
 ip link set vtep8000 master br0
 ip link set vtep8000 type bridge_slave neigh_suppress on learning off
 ip link set up dev vtep8000
 
-# eth2 连接 server_2_1 (worker11)
+# eth2 connects to server_2_1 (worker11)
 ip link set eth2 master br0
 ip link set up dev eth2
 
-# 5. VLAN 映射配置（trunk 模式）
+# 5. Configure VLAN mappings (trunk mode)
 bridge vlan add vid 800 dev eth2
 bridge vlan add vid 800 dev vtep8000 pvid untagged
 
-# 6. 启动 FRR (处理 Underlay 路由)
+# 6. Start FRR (handles underlay routing)
 /etc/init.d/frr start
